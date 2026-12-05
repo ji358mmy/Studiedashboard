@@ -594,6 +594,19 @@
     return now.getTime() - last >= settings.backupReminderDays * 86400000;
   }
 
+  /**
+   * Hoeveel hele dagen de deadlinelijst uit Brightspace oud is, als dat meer
+   * is dan maxDays (standaard 7). Anders 0. Zo zie je wanneer de dagelijkse
+   * check een tijd niet gelukt is.
+   */
+  function feedStaleDays(settings, now, maxDays) {
+    if (!settings || !settings.autoImport || !settings.feedUpdatedAt) return 0;
+    var t = Date.parse(settings.feedUpdatedAt);
+    if (isNaN(t)) return 0;
+    var days = Math.floor((now.getTime() - t) / 86400000);
+    return days > (maxDays || 7) ? days : 0;
+  }
+
   /* ---------------- Opmaak ---------------- */
 
   var DAYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
@@ -860,6 +873,7 @@
     isoWeek: isoWeek,
     tasksOnDay: tasksOnDay,
     backupDue: backupDue,
+    feedStaleDays: feedStaleDays,
     formatDue: formatDue,
     relativeDue: relativeDue,
     formatGrade: formatGrade,

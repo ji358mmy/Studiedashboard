@@ -70,6 +70,8 @@
     return el;
   }
   function append(el, child) {
+    // Meer dan één onderdeel meegegeven: allemaal toevoegen
+    if (arguments.length > 2) { for (var j = 1; j < arguments.length; j++) append(el, arguments[j]); return; }
     if (child === null || child === undefined || child === false) return;
     if (Array.isArray(child)) { child.forEach(function (c) { append(el, c); }); return; }
     el.appendChild(typeof child === 'string' || typeof child === 'number' ? document.createTextNode(String(child)) : child);
@@ -116,6 +118,7 @@
   var startupNotice = null;
   var fileTipClosed = false;
   var iosTipClosed = false;
+  var staleTipClosed = false;
   /** iPhone/iPad in een gewoon Safari-tabblad (niet via het beginscherm-icoon). */
   function isIosBrowserTab() {
     var ua = navigator.userAgent || '';
@@ -146,13 +149,17 @@
     } else if (isIosBrowserTab() && !iosTipClosed) {
       msg = 'Je opent het dashboard nu in Safari. Gebruik liever het icoon op je beginscherm: Safari en het icoon bewaren hun gegevens apart.';
       actions.push(h('button', { type: 'button', class: 'btn small', text: 'Sluiten', on: { click: function () { iosTipClosed = true; renderBanner(); } } }));
+    } else if (!staleTipClosed && SD.feedStaleDays(state.data.settings, now())) {
+      msg = 'Let op: je deadlinelijst uit Brightspace is ' + SD.feedStaleDays(state.data.settings, now()) + ' dagen niet bijgewerkt (laatst: ' + formatStamp(state.data.settings.feedUpdatedAt) + '). Kijk voor nieuwe of gewijzigde opdrachten ook zelf in Brightspace.';
+      actions.push(h('a', { class: 'btn small', href: 'https://brightspace.avans.nl/', target: '_blank', rel: 'noopener', text: 'Open Brightspace' }));
+      actions.push(h('button', { type: 'button', class: 'btn small', text: 'Sluiten', on: { click: function () { staleTipClosed = true; renderBanner(); } } }));
     } else if (SD.backupDue(state.data.settings, now())) {
       msg = 'Tijd voor een back-up van je gegevens.';
       actions.push(h('button', { type: 'button', class: 'btn small', text: 'Back-up maken', on: { click: exportBackup } }));
     }
     if (!msg) { b.hidden = true; return; }
     if (isError) b.classList.add('error');
-    append(b, h('span', { text: msg }), h('span', { class: 'actions' }, actions));
+    append(b, [h('span', { text: msg }), h('span', { class: 'actions' }, actions)]);
     b.hidden = false;
   }
 
@@ -473,9 +480,14 @@
     });
     append(root, grid);
     var R = window.SD_ROOSTER;
-    append(root, h('p', { class: 'ls-foot', text: R && R.lessons && R.lessons.length
-      ? 'Lessen uit je AvansOne-rooster (grijs), bijgewerkt: ' + R.updatedAt + '. Kijk bij wijzigingen altijd in AvansOne.'
-      : 'Je rooster uit AvansOne komt hier zodra het is ingelezen.' }));
+    var hasRooster = R && R.lessons && R.lessons.length;
+    var lastLesson = hasRooster ? R.lessons.reduce(function (m, l) { return l && l.date > m ? l.date : m; }, '') : '';
+    var beyond = hasRooster && SD.toLocalDate(first) > lastLesson;
+    append(root, h('p', { class: 'ls-foot', text: !hasRooster
+      ? 'Je rooster uit AvansOne komt hier zodra het is ingelezen.'
+      : beyond
+        ? 'Voor deze week staat je rooster nog niet in de app (ingelezen t/m ' + SD.formatDue(lastLesson) + '). Kijk in AvansOne voor je lessen.'
+        : 'Lessen uit je AvansOne-rooster (grijs), bijgewerkt: ' + R.updatedAt + '. Kijk bij wijzigingen altijd in AvansOne.' }));
 
     var noDate = d.tasks.filter(function (t) { return !t.due && !t.done; });
     if (noDate.length) {

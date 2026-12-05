@@ -358,6 +358,20 @@
     assert.equal(SD.backupDue(s, NOW), true);
   });
 
+  test('feedStaleDays: oude deadlinelijst wordt gemeld, verse niet', function () {
+    var s = SD.defaultSettings();
+    s.autoImport = true;
+    assert.equal(SD.feedStaleDays(s, NOW), 0, 'nog geen lijst');
+    s.feedUpdatedAt = new Date(NOW.getTime() - 2 * 86400000).toISOString();
+    assert.equal(SD.feedStaleDays(s, NOW), 0, 'vers');
+    s.feedUpdatedAt = new Date(NOW.getTime() - 10 * 86400000).toISOString();
+    assert.equal(SD.feedStaleDays(s, NOW), 10, 'oud');
+    s.autoImport = false;
+    assert.equal(SD.feedStaleDays(s, NOW), 0, 'automatisch ophalen uit');
+    s.autoImport = true; s.feedUpdatedAt = 'onzin';
+    assert.equal(SD.feedStaleDays(s, NOW), 0, 'ongeldige datum');
+  });
+
   /* ---------- Voorbeeldgegevens ---------- */
 
   test('voorbeelden: alle items zijn gemarkeerd en geldig', function () {
