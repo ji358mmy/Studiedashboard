@@ -607,6 +607,37 @@
     return days > (maxDays || 7) ? days : 0;
   }
 
+
+  /**
+   * Lijst uit het Brightspace-scherm (nieuws, feedback, bestanden): alleen geldige
+   * items met titel, nieuwste eerst, en met isNew = jonger dan `days` dagen (standaard 7).
+   * Items zonder geldige datum komen achteraan.
+   */
+  function brightspaceList(items, now, days) {
+    if (!Array.isArray(items)) return [];
+    var limit = (days || 7) * 86400000;
+    return items.filter(function (it) {
+      return it && typeof it.title === 'string' && it.title.trim();
+    }).map(function (it) {
+      var t = typeof it.date === 'string' ? Date.parse(it.date.length === 10 ? it.date + 'T12:00' : it.date) : NaN;
+      var copy = {};
+      Object.keys(it).forEach(function (k) { copy[k] = it[k]; });
+      copy.time = isNaN(t) ? null : t;
+      copy.isNew = !isNaN(t) && now.getTime() - t <= limit && t <= now.getTime() + 86400000;
+      return copy;
+    }).sort(function (a, b) {
+      if (a.time === b.time) return 0;
+      if (a.time === null) return 1;
+      if (b.time === null) return -1;
+      return b.time - a.time;
+    });
+  }
+
+  /** Alleen links naar https-adressen; ongeldige adressen worden overgeslagen. */
+  function safeUrl(url) {
+    return typeof url === 'string' && /^https:\/\/[^\s]+$/.test(url) ? url : null;
+  }
+
   /* ---------------- Opmaak ---------------- */
 
   var DAYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
@@ -874,6 +905,8 @@
     tasksOnDay: tasksOnDay,
     backupDue: backupDue,
     feedStaleDays: feedStaleDays,
+    brightspaceList: brightspaceList,
+    safeUrl: safeUrl,
     formatDue: formatDue,
     relativeDue: relativeDue,
     formatGrade: formatGrade,

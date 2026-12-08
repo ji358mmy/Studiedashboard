@@ -1108,9 +1108,82 @@
     return root;
   }
 
+  /* ---------------- Brightspace ---------------- */
+
+  function bsItem(it, extra) {
+    var url = SD.safeUrl(it.url);
+    var title = url
+      ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: it.title + ' ↗' })
+      : h('span', { text: it.title });
+    var meta = [it.time ? SD.formatDue(SD.toLocalDate(new Date(it.time))) : null, it.course || null].filter(Boolean).join(' · ');
+    return h('li', { class: 'bs-item' },
+      h('div', { class: 'bs-item-head' }, title, it.isNew ? h('span', { class: 'pill urgent', text: 'Nieuw' }) : null, extra || null),
+      meta ? h('div', { class: 'muted small', text: meta }) : null,
+      it.text ? h('div', { class: 'bs-text', text: it.text }) : null);
+  }
+
+  function bsListCard(title, items, emptyText, extraFn) {
+    return h('section', { class: 'card bs-card' },
+      h('h2', { text: title }),
+      items.length
+        ? h('ul', { class: 'bs-list' }, items.slice(0, 8).map(function (it) { return bsItem(it, extraFn ? extraFn(it) : null); }))
+        : h('p', { class: 'muted small', text: emptyText }));
+  }
+
+  function viewBrightspace() {
+    var B = window.SD_BRIGHTSPACE || {};
+    var root = h('div');
+    append(root, pageHead('Brightspace', 'Snel naar de juiste plek in Brightspace, en wat er nieuw is. Links openen in Safari; je logt daar zelf in.',
+      h('a', { class: 'btn primary', href: 'https://brightspace.avans.nl/d2l/home/310600', target: '_blank', rel: 'noopener noreferrer', text: 'Open Brightspace ↗' })));
+
+    // Binnenkort inleveren: open taken met een Brightspace-link (uit je eigen takenlijst)
+    var days = state.data.settings.urgentDays;
+    var due = SD.sortTasks(state.data.tasks.filter(function (t) {
+      var st = SD.taskStatus(t, now(), days);
+      return t.url && (st === 'te-laat' || st === 'urgent' || st === 'binnenkort');
+    })).slice(0, 6);
+    append(root, h('section', { class: 'card bs-card' },
+      h('div', { class: 'section-title' }, h('h2', { text: 'Binnenkort inleveren' }), h('a', { href: '#taken', class: 'small', text: 'Alle taken' })),
+      due.length ? h('ul', { class: 'task-list' }, due.map(function (t) { return taskItem(t, { compact: true }); }))
+        : h('p', { class: 'muted small', text: 'Geen open opdrachten met een inlevermap in de komende 2 weken.' })));
+
+    var news = SD.brightspaceList(B.news, now(), 7);
+    var feedback = SD.brightspaceList(B.feedback, now(), 7);
+    var files = SD.brightspaceList(B.files, now(), 7);
+    var waiting = 'Wordt gevuld door de ochtendcheck van Brightspace.';
+    append(root, h('div', { class: 'grid grid-2 bs-grid' },
+      bsListCard('Aankondigingen', news, waiting),
+      bsListCard('Feedback', feedback, waiting, function (it) {
+        return it.status ? h('span', { class: 'pill af', text: it.status }) : null;
+      })));
+    append(root, bsListCard('Nieuw in Inhoud (dia\'s en bestanden)', files, waiting));
+
+    // Vaste links, per groep
+    var groups = [];
+    (B.links || []).forEach(function (l) {
+      if (!l || !l.title || !SD.safeUrl(l.url)) return;
+      var g = groups.filter(function (x) { return x.name === (l.group || 'Overig'); })[0];
+      if (!g) { g = { name: l.group || 'Overig', links: [] }; groups.push(g); }
+      g.links.push(l);
+    });
+    groups.forEach(function (g) {
+      append(root, h('section', { class: 'card bs-card' },
+        h('h2', { text: g.name }),
+        h('ul', { class: 'bs-links' }, g.links.map(function (l) {
+          return h('li', null,
+            h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', { text: l.title }), h('span', { class: 'bs-arrow', 'aria-hidden': 'true', text: '↗' })),
+            l.note ? h('div', { class: 'muted small', text: l.note }) : null);
+        }))));
+    });
+
+    append(root, h('p', { class: 'ls-foot', text: (B.updatedAt ? 'Overzicht bijgewerkt: ' + B.updatedAt + '. ' : 'Het overzicht is nog niet bijgewerkt door de ochtendcheck. ') +
+      'Brightspace zelf kan niet in de app worden getoond (inloggen met MFA), daarom openen de links in Safari.' }));
+    return root;
+  }
+
   /* ---------------- Navigatie en render ---------------- */
 
-  var VIEWS = { overzicht: viewOverview, taken: viewTasks, week: viewWeek, vakken: viewCourses, aantekeningen: viewNotes, lesstof: viewLesstof, instellingen: viewSettings };
+  var VIEWS = { overzicht: viewOverview, taken: viewTasks, week: viewWeek, vakken: viewCourses, aantekeningen: viewNotes, lesstof: viewLesstof, brightspace: viewBrightspace, instellingen: viewSettings };
 
   function render() {
     var view = $('view');

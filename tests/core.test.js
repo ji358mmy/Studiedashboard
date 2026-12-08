@@ -358,6 +358,31 @@
     assert.equal(SD.backupDue(s, NOW), true);
   });
 
+
+  test('brightspaceList: nieuwste eerst, nieuw-label, lege titels weg', function () {
+    var list = SD.brightspaceList([
+      { date: '2026-11-01', title: 'Oud' },
+      { date: '2026-11-20', title: 'Recent' },
+      { title: 'Zonder datum' },
+      { date: '2026-11-19', title: '  ' },
+      null
+    ], NOW);
+    assert.equal(list.length, 3);
+    assert.equal(list[0].title, 'Recent');
+    assert.equal(list[0].isNew, true);
+    assert.equal(list[1].title, 'Oud');
+    assert.equal(list[1].isNew, false);
+    assert.equal(list[2].title, 'Zonder datum');
+    assert.equal(list[2].isNew, false);
+    assert.equal(SD.brightspaceList(undefined, NOW).length, 0);
+  });
+  test('safeUrl: alleen https', function () {
+    assert.equal(SD.safeUrl('https://brightspace.avans.nl/d2l/home'), 'https://brightspace.avans.nl/d2l/home');
+    assert.equal(SD.safeUrl('javascript:alert(1)'), null);
+    assert.equal(SD.safeUrl('http://example.com'), null);
+    assert.equal(SD.safeUrl(42), null);
+  });
+
   test('feedStaleDays: oude deadlinelijst wordt gemeld, verse niet', function () {
     var s = SD.defaultSettings();
     s.autoImport = true;

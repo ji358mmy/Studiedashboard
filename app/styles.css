@@ -435,3 +435,26 @@ textarea.input.tall { min-height: 260px; }
 .lesson { display: block; font-size: 12px; line-height: 1.3; padding: 6px 8px; margin: 0 0 6px; border-radius: 8px;
   background: var(--surface-2, rgba(127,127,127,.12)); color: var(--text-2, inherit); border-left: 3px solid rgba(127,127,127,.5); }
 .lesson .time { display: block; opacity: .75; font-size: 11px; }
+
+/* ---------- Brightspace ---------- */
+.bs-card { margin-bottom: 16px; }
+.bs-grid { grid-template-columns: 1fr 1fr; gap: 16px; }
+.bs-grid .bs-card { margin-bottom: 0; }
+.bs-grid + .bs-card { margin-top: 16px; }
+.bs-card h2 { margin-top: 0; }
+.bs-list, .bs-links { list-style: none; margin: 0; padding: 0; }
+.bs-item { padding: 10px 0; border-top: 1px solid var(--border); }
+.bs-item:first-child { border-top: none; padding-top: 0; }
+.bs-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+.bs-text { margin-top: 4px; font-size: 14px; }
+.bs-links li { border-top: 1px solid var(--border); }
+.bs-links li:first-child { border-top: none; }
+.bs-links li > a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; font-weight: 500; text-decoration: none; }
+.bs-links li > .small { margin: -6px 0 10px; }
+.bs-arrow { color: var(--accent); }
+@media (max-width: 760px) {
+  .nav a { font-size: 9.5px; padding-left: 0; padding-right: 0; }
+  .nav a[data-view="brightspace"] .lbl-short { font-size: 8.5px; letter-spacing: -.2px; }
+  .bs-grid { grid-template-columns: 1fr; }
+  .nav .lbl-short { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
