@@ -16,6 +16,11 @@
       "name": "IBC Spanish (LO3)",
       "code": "LO3",
       "ects": 3
+    },
+    {
+      "name": "Sustainable Futures herkansing (Y2Q1)",
+      "code": "SF-LO1",
+      "ects": 7
     }
   ],
   "tasks": [
@@ -216,6 +221,31 @@
       "url": "https://brightspace.avans.nl/d2l/le/lessons/80834/units/1802443",
       "notes": "",
       "instructions": "## Wat moet je doen?\nWil je in 2027-2028 een minor in het buitenland doen? Schrijf je dan uiterlijk 31 januari 2027 in. Meer info staat in de Brightspace-module over minor abroad."
+    },
+    {
+      "id": "ou310600-ppd-prereq-opp2",
+      "title": "Prerequisites PPD-gesprek (Opp 2)",
+      "due": "2027-01-22T09:00",
+      "course": "PPD (LO2)",
+      "url": "https://brightspace.avans.nl/d2l/le/lessons/310600/topics/2237925",
+      "notes": "Alleen nodig als je Opp 1 niet haalt. Overgenomen uit het Freebuff-schoolsysteem.",
+      "instructions": "## Wat moet je doen?\nAlleen als het PPD-gesprek van Opp 1 niet voldoende is: lever opnieuw de voorwaarden (je PPD-portfolio in het verplichte template) in vóór 9:00."
+    },
+    {
+      "id": "ou310600-ppd-gesprek-opp2",
+      "title": "PPD-gesprek (Opp 2)",
+      "due": "2027-01-29T23:59",
+      "course": "PPD (LO2)",
+      "url": "https://brightspace.avans.nl/d2l/le/lessons/310600/topics/2237925",
+      "notes": "Herkansing in week 10. Alleen als Opp 1 niet gehaald is. Overgenomen uit het Freebuff-schoolsysteem.",
+      "instructions": "## Wat moet je doen?\nHerkansing van het individuele PPD-gesprek (Q&A) op basis van je portfolio. Kies je tijdslot in AvansOne."
+    },
+    {
+      "id": "avans-sf-lo1-herkansing",
+      "title": "LO1-herkansing Scenario Booklet: vraag je mentor",
+      "course": "Sustainable Futures herkansing (Y2Q1)",
+      "notes": "Blok 1 LO1 (7 EC) niet gehaald. Overgenomen uit het Freebuff-schoolsysteem.",
+      "instructions": "## Wat moet je doen?\nVraag je mentor hoe en wanneer je de LO1-herkansing (Scenario Booklet, 7 EC) van Sustainable Futures doet. Zet de datum daarna in je dashboard."
     }
   ]
 }
