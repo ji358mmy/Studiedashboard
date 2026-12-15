@@ -7,6 +7,7 @@
 'use strict';
 var TR = require('./test-runner.js');
 require('./core.test.js');
+require('./start.test.js');
 
 var result = TR.run(function (r) {
   console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : '\n      ' + r.error));

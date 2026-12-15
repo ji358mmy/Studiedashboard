@@ -22,14 +22,14 @@ Opent het bestand in een ander programma (bijvoorbeeld Teksteditor)? Klik dan me
 
 | Scherm | Wat zie je |
 |---|---|
-| **Overzicht** | De startpagina. Bovenaan wat **nu belangrijk** is: taken die te laat zijn of binnen 3 dagen moeten. Daaronder de deadlines daarna, de voortgang per vak, je EC's en gemiddelde. |
+| **Vandaag** | De startpagina. Bovenaan in welke blokweek je zit (of vakantie, toetsweek) en of de gegevens actueel zijn. Daaronder je lessen van vandaag met wat je per les voorbereidt, de eerstvolgende deadline met aftellen (en wat al voorbij is: *Ingeleverd? ✓ Af*), "Deze week" uit de studiegids om af te vinken, de deadlines daarna en snelle links. |
 | **Taken** | Al je deadlines en opdrachten. Vink af wat klaar is. Filter op *Open*, *Urgent*, *Af* of *Alle*, op vak, of zoek. Sorteer op deadline, prioriteit of naam. |
 | **Week** | Je deadlines per dag, van maandag tot en met zondag. Blader met *Vorige* en *Volgende*. Klik op **+** onder een dag om daar een taak te plannen. |
 | **Vakken & cijfers** | Per vak: cijfer, EC's, en hoeveel taken af zijn. EC's tellen mee zodra je een **5,5 of hoger** hebt, of als je *Gehaald* handmatig aanzet (voor vakken met "voldaan"). |
 | **Aantekeningen** | Afspraken, feedback en ideeën. Koppel ze aan een vak en pin belangrijke vast op de startpagina. |
-| **Lesstof** | Per week en per vak een uitleg van wat er in de lessen behandeld is (samenvatting van de dia's). Wordt elke week aangevuld via `app/lesstof.js`. |
+| **Lesstof** | Tabs per blokweek (*Wk 1* t/m *Wk 8*) en *Naslag*. Per week eerst de studiegids (`app/studiegids.js`: wat je moet doen per vak), daarna de samenvattingen van de lessen (`app/lesstof.js`, wordt pas geladen als je dit scherm opent). |
 | **Brightspace** | Snelle links naar de cursus (inhoud, inleveren, aankondigingen, cijfers, templates) en wat er nieuw is: aankondigingen, feedback die klaarstaat en nieuwe dia's. De ochtendcheck vult dit via `app/brightspace.js`. Links openen in Safari, waar je zelf inlogt. |
-| **Instellingen** | Licht/donker, wanneer iets "urgent" is, back-up maken en terugzetten, voorbeelden verwijderen. |
+| **Instellingen** (*Meer* op de iPhone) | Licht/donker, wanneer iets "urgent" is, back-up maken en terugzetten, voorbeelden verwijderen. Op de iPhone staan hier ook *Vakken & cijfers*, *Aantekeningen* en *Brightspace*, zodat de tabbalk maar 5 knoppen heeft. |
 
 **Toevoegen, aanpassen, verwijderen**
 - Toevoegen: de rode knop rechtsboven (of druk op de toets `n` voor een nieuwe taak).
@@ -121,9 +121,9 @@ Tip: kies één apparaat als "hoofdapparaat" (bijvoorbeeld je iPhone) en gebruik
 
 ## 6. Tests
 
-De rekenregels, de opslag en het automatisch ophalen zijn getest (62 tests): sorteren, urgentie, EC's, gemiddelde, invoercontrole, opslaan en herladen, beschadigde opslag, volle opslag en back-ups.
+De rekenregels, de opslag en het automatisch ophalen zijn getest (82 tests): sorteren, urgentie, blokweek en vakantie, studiegids, EC's, gemiddelde, invoercontrole, opslaan en herladen, beschadigde opslag, volle opslag en back-ups.
 
-- **Zonder programmeerkennis:** dubbelklik op `tests/tests.html`. Je ziet een groene balk "Alle 62 tests geslaagd". Je eigen gegevens worden daarbij niet gebruikt.
+- **Zonder programmeerkennis:** dubbelklik op `tests/tests.html`. Je ziet een groene balk "Alle 82 tests geslaagd". Je eigen gegevens worden daarbij niet gebruikt.
 - **Met Node.js (optioneel):** open Terminal in de map en typ `node tests/run-tests.js`.
 
 ---
@@ -142,13 +142,18 @@ studiedashboard/
 ├── app/
 │   ├── core.js            ← logica: validatie, opslag, sorteren, berekeningen (geen schermcode)
 │   ├── app.js             ← schermen, formulieren en bediening
+│   ├── studiegids.js      ← blokkalender en studiegids per week (altijd geladen)
+│   ├── lesstof.js         ← samenvattingen per week (pas geladen op het Lesstof-scherm)
+│   ├── rooster.js         ← lessen uit AvansOne (ochtendcheck)
+│   ├── brightspace.js     ← links en nieuws uit Brightspace (ochtendcheck)
 │   ├── styles.css         ← opmaak, licht en donker thema, iPhone-indeling
 │   └── icons/             ← app-iconen
 └── tests/
     ├── tests.html         ← tests in de browser
     ├── run-tests.js       ← tests in de terminal (Node.js)
     ├── test-runner.js     ← mini-testrunner, zonder afhankelijkheden
-    └── core.test.js       ← de tests
+    ├── core.test.js       ← tests van de logica
+    └── start.test.js      ← tests van de startpagina, blokkalender en studiegids
 ```
 
 **Keuzes**
@@ -157,7 +162,8 @@ studiedashboard/
 - Alle gegevens gaan bij laden en importeren door `sanitizeData` in `core.js`. Ongeldige onderdelen worden overgeslagen, zodat de app nooit crasht op een vreemd bestand.
 - Tekst van de gebruiker wordt altijd als tekst (`textContent`) getoond en nooit als HTML. Een back-upbestand kan dus geen code uitvoeren.
 - Back-upformaat: `{ "app": "studiedashboard", "exportedAt": "...", "data": { "version": 1, "settings": {...}, "courses": [...], "tasks": [...], "notes": [...] } }`.
-- Op het webadres werkt een service worker (`sw.js`): eerst netwerk, zonder internet de bewaarde kopie. Verhoog `VERSION` in `sw.js` na een wijziging.
+- Op het webadres werkt een service worker (`sw.js`): alles komt eerst uit de bewaarde kopie, dus openen is direct klaar, ook zonder internet. **Verhoog `VERSION` in `sw.js` na elke wijziging**, ook als alleen `rooster.js`, `brightspace.js`, `studiegids.js` of `lesstof.js` verandert: dan haalt de app alles vers op en ververst de gegevens meteen. Vergeten? Dan ververst de app die vier gegevensbestanden op de achtergrond (zichtbaar bij de volgende keer openen). `deadlines.json` komt altijd vers van het netwerk.
+- Blokkalender (lesweken, vakanties, toetsweek) staat in `app/studiegids.js` onder `block`. Voor een nieuw blok alleen dat deel en de weken aanpassen; zonder geldige kalender gebruikt de app de standaard in `core.js`.
 - `deadlines.json` heeft het formaat `{ "app": "studiedashboard-feed", "updatedAt", "courses": [{ "name", "code", "ects" }], "tasks": [{ "id", "title", "due": "YYYY-MM-DDTHH:mm", "course", "url", "notes", "instructions" }] }`. `instructions` is de uitleg van de opdracht (wat je moet maken), wordt bij elke update overschreven en staat onder "Wat moet je maken?" bij de taak. `id` moet per opdracht altijd hetzelfde blijven. Samenvoegen gebeurt in `mergeFeed` in `core.js`.
 - Back-up op iPhone/iPad gaat via het deelmenu (`navigator.share`), op de Mac via een download.
 - Automatisch getest in Chromium, ook op iPhone-formaat en offline (licht, donker, smal scherm). Gebouwd met functies die Safari 15.4 of nieuwer, Chrome, Edge en Firefox ondersteunen.

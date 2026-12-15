@@ -86,7 +86,12 @@
   function parseDue(value) {
     if (value === null || value === undefined || value === '') return null;
     var s = String(value).trim();
-    var m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?$/.exec(s);
+    // Met tijdzone (Z of +01:00): een vast moment, omgerekend naar jouw tijd
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(s)) {
+      var t = Date.parse(s);
+      return isNaN(t) ? null : new Date(t);
+    }
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?$/.exec(s);
     if (!m) return null;
     var y = +m[1], mo = +m[2], d = +m[3];
     var h = m[4] !== undefined ? +m[4] : 23;
@@ -142,7 +147,8 @@
       lastBackup: null,
       autoImport: true,
       feedUpdatedAt: null,
-      feedDismissed: []
+      feedDismissed: [],
+      guideDone: {}
     };
   }
 
@@ -283,6 +289,9 @@
     if (typeof input.feedUpdatedAt === 'string' && input.feedUpdatedAt.length < 60) s.feedUpdatedAt = input.feedUpdatedAt;
     if (Array.isArray(input.feedDismissed)) {
       s.feedDismissed = input.feedDismissed.filter(function (x) { return typeof x === 'string' && x.length <= 200; }).slice(-2000);
+    }
+    if (isObject(input.guideDone)) {
+      Object.keys(input.guideDone).slice(0, 500).forEach(function (k) { if (k.length <= 300 && input.guideDone[k] === true) s.guideDone[k] = true; });
     }
     return s;
   }
@@ -446,11 +455,12 @@
     if (task.done) return 'af';
     var d = parseDue(task.due);
     if (!d) return 'geen-datum';
-    var diff = d.getTime() - now.getTime();
-    var day = 24 * 60 * 60 * 1000;
-    if (diff < 0) return 'te-laat';
-    if (diff <= (urgentDays || 3) * day) return 'urgent';
-    if (diff <= 14 * day) return 'binnenkort';
+    if (d.getTime() < now.getTime()) return 'te-laat';
+    // In kalenderdagen: 'urgent' verandert om middernacht, niet op het uur van de deadline
+    var days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) -
+      new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+    if (days <= (urgentDays || 3)) return 'urgent';
+    if (days <= 14) return 'binnenkort';
     return 'later';
   }
 
@@ -721,9 +731,23 @@
       return null;
     }
 
+    var feedNames = {}, feedCodes = {};
+    (Array.isArray(feed.courses) ? feed.courses : []).forEach(function (c) {
+      if (!isObject(c)) return;
+      if (key(c.name)) feedNames[key(c.name)] = true;
+      if (key(c.code)) feedCodes[key(c.code)] = (feedCodes[key(c.code)] || 0) + 1;
+    });
+
     function ensureCourse(name, extra) {
       if (!key(name)) return null;
       var c = findCourse(name);
+      // Vak hernoemd in Brightspace, zelfde code: het bestaande vak houden (geen dubbel vak)
+      if (!c && extra && key(extra.code) && feedCodes[key(extra.code)] === 1) {
+        c = out.courses.filter(function (x) {
+          return x.feedName && key(x.code) === key(extra.code) && !feedNames[key(x.feedName)];
+        })[0] || null;
+        if (c) c.feedName = cleanText(name, MAX_TITLE);
+      }
       if (c || dismissed['course:' + key(name)]) return c;
       extra = extra || {};
       var r = validateCourse({ name: name, code: extra.code, period: extra.period, ects: extra.ects, feedName: name }, out.courses);
@@ -864,7 +888,199 @@
     return list;
   }
 
+
+  /* ---------------- Blok, rooster en studiegids (prototype) ---------------- */
+
+  // Blokkalender: maandag van elke blokweek. De kerstvakantie valt tussen week 6 en 7.
+  var BLOCK = {
+    name: 'Partner Selection',
+    weeks: ['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2027-01-04', '2027-01-11'],
+    breaks: [{ from: '2026-12-19', to: '2027-01-03', name: 'Kerstvakantie' }],
+    examWeek: 8,
+    examNote: 'Toetsweek: pitch, Q&A, Spaans en PPD-gesprek. Check je tijdsloten.'
+  };
+
+  var DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  var blockMemo = { src: null, value: null };
+  /**
+   * Controleert een blokkalender (uit app/studiegids.js):
+   * { name, weeks: ['YYYY-MM-DD' (maandag), ...], breaks: [{ from, to, name }], examWeek, examNote }.
+   * Ontbreekt hij of klopt er iets niet, dan geldt de standaard hierboven (BLOCK).
+   */
+  function cleanBlock(b) {
+    if (!isObject(b)) return BLOCK;
+    if (blockMemo.src === b) return blockMemo.value;
+    var value = BLOCK;
+    var weeks = Array.isArray(b.weeks) ? b.weeks : [];
+    var ok = weeks.length >= 1 && weeks.length <= 20 && weeks.every(function (w, i) {
+      return typeof w === 'string' && DAY_RE.test(w) && parseDue(w) && (i === 0 || w > weeks[i - 1]);
+    });
+    if (ok) {
+      var exam = Math.floor(Number(b.examWeek));
+      value = {
+        name: cleanText(b.name, 80) || BLOCK.name,
+        weeks: weeks.slice(),
+        breaks: (Array.isArray(b.breaks) ? b.breaks : []).filter(function (x) {
+          return isObject(x) && DAY_RE.test(x.from) && DAY_RE.test(x.to) && parseDue(x.from) && parseDue(x.to) && x.from <= x.to;
+        }).slice(0, 10).map(function (x) { return { from: x.from, to: x.to, name: cleanText(x.name, 60) || 'Vakantie' }; }),
+        examWeek: exam >= 1 && exam <= weeks.length ? exam : weeks.length,
+        examNote: cleanText(b.examNote, 200)
+      };
+    }
+    blockMemo = { src: b, value: value };
+    return value;
+  }
+
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function inBreak(key, block) {
+    for (var i = 0; i < block.breaks.length; i++) {
+      if (key >= block.breaks[i].from && key <= block.breaks[i].to) return block.breaks[i];
+    }
+    return null;
+  }
+
+  /**
+   * Waar je staat in het blok.
+   * { week: 1..8 (0 = voor het blok), of: 8, phase: 'voor'|'les'|'vakantie'|'toets'|'na',
+   *   brk: {from,to,name}|null, nextBreak, schoolDaysToExam }
+   */
+  function blockWeek(date, block) {
+    block = block || BLOCK;
+    var key = toLocalDate(date);
+    var out = { week: 0, of: block.weeks.length, phase: 'voor', brk: inBreak(key, block), nextBreak: null, schoolDaysToExam: null };
+    for (var w = block.weeks.length - 1; w >= 0; w--) {
+      if (key >= block.weeks[w]) { out.week = w + 1; break; }
+    }
+    var last = block.weeks[block.weeks.length - 1];
+    if (out.brk) out.phase = 'vakantie';
+    else if (!out.week) out.phase = 'voor';
+    else if (key >= toLocalDate(addDays(parseDue(last), 7))) out.phase = 'na';
+    else out.phase = out.week >= block.examWeek ? 'toets' : 'les';
+    block.breaks.forEach(function (b) { if (!out.nextBreak && b.from > key) out.nextBreak = b; });
+    // Lesdagen (ma-vr, zonder vakantie) van vandaag tot de toetsweek
+    var exam = block.weeks[block.examWeek - 1];
+    if (exam && key < exam) {
+      var n = 0, d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      while (toLocalDate(d) < exam && n < 400) {
+        var k = toLocalDate(d), dow = d.getDay();
+        if (dow !== 0 && dow !== 6 && !inBreak(k, block)) n++;
+        d = addDays(d, 1);
+      }
+      out.schoolDaysToExam = n;
+    }
+    return out;
+  }
+
+  /** Eerste lesdag (ma-vr, geen vakantie) na de dag 'YYYY-MM-DD'. Geeft 'YYYY-MM-DD' of null. */
+  function nextSchoolDay(key, block) {
+    block = block || BLOCK;
+    var d = parseDue(key);
+    if (!d) return null;
+    for (var i = 1; i <= 60; i++) {
+      var nd = addDays(d, i), k = toLocalDate(nd), dow = nd.getDay();
+      if (dow !== 0 && dow !== 6 && !inBreak(k, block)) return k;
+    }
+    return toLocalDate(addDays(d, 1));
+  }
+
+  /** Lessen op een dag (YYYY-MM-DD), gesorteerd op begintijd. */
+  function lessonsOn(rooster, key) {
+    if (!rooster || !Array.isArray(rooster.lessons)) return [];
+    return rooster.lessons.filter(function (l) { return l && l.date === key && l.title; })
+      .sort(function (a, b) { return String(a.start).localeCompare(String(b.start)); });
+  }
+
+  /** 'klaar' | 'nu' | 'straks' voor een les op het moment now. */
+  function lessonState(l, now) {
+    var t = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    if (l.end && t >= l.end) return 'klaar';
+    if (t >= l.start) return 'nu';
+    return 'straks';
+  }
+
+  /** Laatste lesdatum in het rooster ('' als er geen is). */
+  function roosterLastDate(rooster) {
+    if (!rooster || !Array.isArray(rooster.lessons)) return '';
+    return rooster.lessons.reduce(function (m, l) { return l && l.date > m ? l.date : m; }, '');
+  }
+
+  /** 'nog 45 min', 'nog 5 u 20 min', anders relativeDue. */
+  function countdown(due, now) {
+    var d = parseDue(due);
+    if (!d) return '';
+    var min = Math.round((d.getTime() - now.getTime()) / 60000);
+    if (min >= 0 && min < 60) return 'nog ' + min + ' min';
+    if (min >= 60 && min < 12 * 60) return 'nog ' + Math.floor(min / 60) + ' u' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
+    var time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return relativeDue(due, now) + (min > 0 && time !== '23:59' && min < 7 * 1440 ? ' ' + time : '');
+  }
+
+  /**
+   * Studiegids-markdown in stukken per vak:
+   * [{ vak: 'Project', thema, focus, acties: [tekst], begrippen }]
+   */
+  function parseGuide(md) {
+    var out = [], cur = null, inActions = false;
+    String(md || '').split('\n').forEach(function (line) {
+      var l = line.trim(), m;
+      if ((m = /^### (.+)$/.exec(l))) {
+        var parts = m[1].split(':');
+        cur = { vak: parts[0].trim(), thema: parts.slice(1).join(':').trim(), focus: '', acties: [], begrippen: '' };
+        out.push(cur); inActions = false; return;
+      }
+      if (!cur) return;
+      if ((m = /^\*\*Focus:\*\*\s*(.+)$/.exec(l))) { cur.focus = m[1]; return; }
+      if ((m = /^\*\*Begrippen:\*\*\s*(.+)$/.exec(l))) { cur.begrippen = m[1]; return; }
+      if (/^\*\*Wat moet je doen\*\*$/.test(l)) { inActions = true; return; }
+      if (inActions && (m = /^\d+\.\s+(.+)$/.exec(l))) { cur.acties.push(m[1]); return; }
+      if (inActions && l && !/^\d+\./.test(l)) inActions = false;
+    });
+    return out;
+  }
+
+  // Welk deel van de studiegids hoort bij een soort les uit het rooster
+  var KIND_TO_VAK = { project: 'Project', expert: 'Project', finance: 'Project', negotiation: 'Project', coil: 'Project', spaans: 'Spaans', ppd: 'PPD' };
+
+  /** Onzekere datum in de notities van een feed-taak ('aangenomen', 'check tijdslot', 'nog onbekend'). */
+  function dueUncertain(task) {
+    return /aangenomen|tijdslot|nog onbekend|nog niet beke|check avansone/i.test(String(task && task.notes || ''));
+  }
+
+  /** Open taken met een deadline op de eerste lesdag na een vakantie (b = { from, to, name }). */
+  function afterBreakTasks(tasks, b) {
+    if (!b) return [];
+    var first = toLocalDate(addDays(parseDue(b.to), 1));
+    var d = parseDue(first);
+    while (d.getDay() === 0 || d.getDay() === 6) { d = addDays(d, 1); }
+    first = toLocalDate(d);
+    return sortTasks(tasks.filter(function (t) { return !t.done && t.due && t.due.slice(0, 10) === first; }));
+  }
+
+  /** Tekst om te delen met je projectgroep: de stappen van deze week en de eerstvolgende groepsdeadline. */
+  function groupMessage(groupName, week, section, tasks, now) {
+    var lines = [groupName + ' - week ' + week + ': ' + section.thema];
+    section.acties.forEach(function (a, i) { lines.push((i + 1) + '. ' + a.replace(/\*\*/g, '')); });
+    var next = sortTasks(tasks.filter(function (t) {
+      return !t.done && t.due && parseDue(t.due) > now && /groep|team/i.test(t.notes || '');
+    }))[0];
+    if (next) lines.push('', 'Eerstvolgende groepsdeadline: ' + next.title + ', ' + formatDue(next.due) + (next.url ? '\n' + next.url : ''));
+    return lines.join('\n');
+  }
+
   return {
+    afterBreakTasks: afterBreakTasks,
+    groupMessage: groupMessage,
+    BLOCK: BLOCK,
+    blockWeek: blockWeek,
+    lessonsOn: lessonsOn,
+    lessonState: lessonState,
+    roosterLastDate: roosterLastDate,
+    cleanBlock: cleanBlock,
+    nextSchoolDay: nextSchoolDay,
+    countdown: countdown,
+    parseGuide: parseGuide,
+    KIND_TO_VAK: KIND_TO_VAK,
+    dueUncertain: dueUncertain,
     SCHEMA_VERSION: SCHEMA_VERSION,
     STORAGE_KEY: STORAGE_KEY,
     BACKUP_KEY: BACKUP_KEY,

@@ -11,6 +11,10 @@
   <link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png">
   <meta name="color-scheme" content="light dark">
   <title>Studiedashboard</title>
+  <script>
+    // Thema zetten voor de eerste keer tekenen (anders flitst donker eerst wit)
+    try { document.documentElement.setAttribute('data-theme', localStorage.getItem('studiedashboard.theme') || 'auto'); } catch (e) { /* negeren */ }
+  </script>
   <link rel="stylesheet" href="app/styles.css">
   <script>
     if (location.protocol === 'https:' || location.protocol === 'http:') {
@@ -37,13 +41,13 @@
         </span>
       </div>
       <nav class="nav" id="nav">
-        <a href="#overzicht" data-view="overzicht"><span class="ico" aria-hidden="true">◧</span><span class="lbl">Overzicht</span><span class="lbl-short">Overzicht</span></a>
+        <a href="#overzicht" data-view="overzicht"><span class="ico" aria-hidden="true">◧</span><span class="lbl">Vandaag</span><span class="lbl-short">Vandaag</span></a>
         <a href="#taken" data-view="taken"><span class="ico" aria-hidden="true">✓</span><span class="lbl">Taken</span><span class="lbl-short">Taken</span><span class="badge" id="nav-badge" hidden></span></a>
         <a href="#week" data-view="week"><span class="ico" aria-hidden="true">▦</span><span class="lbl">Week</span><span class="lbl-short">Week</span></a>
-        <a href="#vakken" data-view="vakken"><span class="ico" aria-hidden="true">◎</span><span class="lbl">Vakken &amp; cijfers</span><span class="lbl-short">Vakken</span></a>
-        <a href="#aantekeningen" data-view="aantekeningen"><span class="ico" aria-hidden="true">✎</span><span class="lbl">Aantekeningen</span><span class="lbl-short">Notities</span></a>
+        <a href="#vakken" data-view="vakken" class="nav-extra"><span class="ico" aria-hidden="true">◎</span><span class="lbl">Vakken &amp; cijfers</span><span class="lbl-short">Vakken</span></a>
+        <a href="#aantekeningen" data-view="aantekeningen" class="nav-extra"><span class="ico" aria-hidden="true">✎</span><span class="lbl">Aantekeningen</span><span class="lbl-short">Notities</span></a>
         <a href="#lesstof" data-view="lesstof"><span class="ico" aria-hidden="true">❏</span><span class="lbl">Lesstof</span><span class="lbl-short">Lesstof</span></a>
-        <a href="#brightspace" data-view="brightspace"><span class="ico" aria-hidden="true">↗</span><span class="lbl">Brightspace</span><span class="lbl-short">Brightspace</span></a>
+        <a href="#brightspace" data-view="brightspace" class="nav-extra"><span class="ico" aria-hidden="true">↗</span><span class="lbl">Brightspace</span><span class="lbl-short">Brightspace</span></a>
         <a href="#instellingen" data-view="instellingen"><span class="ico" aria-hidden="true">⚙</span><span class="lbl">Instellingen</span><span class="lbl-short">Meer</span></a>
       </nav>
       <div class="sidebar-foot">
@@ -63,9 +67,9 @@
   <dialog id="dialog" class="dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="app/lesstof.js"></script>
   <script src="app/rooster.js"></script>
   <script src="app/brightspace.js"></script>
+  <script src="app/studiegids.js"></script>
   <script src="app/core.js"></script>
   <script src="app/app.js"></script>
 </body>
